@@ -1,6 +1,6 @@
 import dataExtract
 import preProcessor
-from modelSelection import best_model, eval_model
+from modelSelection import best_model, eval_model, SCORING
 import typeProblem
 from const import EVAL_METRICS
 import utils
@@ -27,13 +27,19 @@ class AutoML:
         self.test_scores = utils.deleteNegEstimator(self.test_scores)
 
     def eval(self):
-        print("\n\nClassement final :")
+        if self.report is None:
+            raise RuntimeError("Call fit() before eval().")
+
+        print("=== Final model (trained on train + val), score on the test set ===")
+        print(self.report[0]["name"], self.test_scores)
+
+        print("\n=== Model selection (validation set, before the final refit) ===")
+        sign = -1 if SCORING[self.type_problem].startswith("neg_") else 1
         for rank, entry in enumerate(self.report, start=1):
-            cleaned_scores = utils.deleteNegEstimator(entry["val_scores"])
-            print("\t", str(rank) + ")", entry["name"], "| cv:", round(entry["cv_score"], 4), "| val:", cleaned_scores)
-        
-        print("\nMétriques sur les données de test :")
-        print("\t", self.test_scores)
+            print(rank, entry["name"], "| cv:", round(sign * entry["cv_score"], 4), "| val:",
+                  entry["val_scores"])
+
+        return self.report[0]["val_scores"]
 
     def predict(self, data_dest: str):
         X = dataExtract.getDataRaw(data_dest)
