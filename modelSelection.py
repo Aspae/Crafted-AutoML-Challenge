@@ -18,7 +18,7 @@ import warnings
 
 _n_jobs_env = os.environ.get("AUTOML_N_JOBS", "1")
 for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
-    os.environ.setdefault(_var, _n_jobs_env)
+    os.environ.setdefault(_var, "1")
 
 import numpy as np
 from joblib import Parallel, delayed
@@ -38,8 +38,8 @@ from classesProblems import Classes
 from const import rand_state, verbose, EVAL_METRICS
 
 TIME_BUDGET = int(os.environ.get('AUTOML_TIME_BUDGET', 7200))
-N_JOBS = int(os.environ.get('AUTOML_N_JOBS', 4))
-N_TRIALS = int(os.environ.get('AUTOML_N_TRIALS', 10))
+N_JOBS = int(os.environ.get('AUTOML_N_JOBS', 16))
+N_TRIALS = int(os.environ.get('AUTOML_N_TRIALS', 20))
 
 SHOW_PROGRESS = os.environ.get('AUTOML_PROGRESS', '1') != '0'
 
@@ -85,21 +85,61 @@ def get_model_configs(typeProblem, sparse=False):
     """
     if typeProblem == Classes.Regression:
         specs = [
-            _cfg("Ridge", Ridge(random_state=rand_state), {"model__alpha": [0.1, 1.0, 10.0, 100.0]}),
-            _cfg("Lasso", Lasso(max_iter=5000, random_state=rand_state), {"model__alpha": [0.001, 0.01, 0.1, 1.0]}),
-            _cfg("Hist Gradient Boosting Regressor", HistGradientBoostingRegressor(random_state=rand_state), {"model__learning_rate": [0.01, 0.05, 0.1], "model__max_leaf_nodes": [15, 31, 63]}, scale=False, impute=False, dense_only=True),
-            _cfg("Random Forest Regressor", RandomForestRegressor(n_estimators=N_TREES, random_state=rand_state), {"model__max_depth": [10, 20], "model__max_features": ["sqrt", "log2"]}, scale=False)
+            _cfg("Ridge", Ridge(random_state=rand_state), {
+                "model__alpha": [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
+            }),
+            _cfg("Lasso", Lasso(max_iter=5000, random_state=rand_state), {
+                "model__alpha": [0.0001, 0.001, 0.01, 0.1, 1.0, 10.0]
+            }),
+            _cfg("Hist Gradient Boosting Regressor", HistGradientBoostingRegressor(random_state=rand_state), {
+                "model__learning_rate": [0.01, 0.03, 0.05, 0.1],
+                "model__max_iter": [100, 200, 300],
+                "model__max_leaf_nodes": [15, 31, 63, 127],
+                "model__min_samples_leaf": [10, 20, 50],
+                "model__l2_regularization": [0.0, 0.1, 1.0, 10.0]
+            }, scale=False, impute=False, dense_only=True),
+            _cfg("Random Forest Regressor", RandomForestRegressor(n_estimators=N_TREES, random_state=rand_state), {
+                "model__max_depth": [10, 20, 30, None],
+                "model__max_features": ["sqrt", "log2"],
+                "model__min_samples_leaf": [2, 5, 10],
+                "model__min_samples_split": [2, 5, 10]
+            }, scale=False)
         ]
     elif typeProblem in (Classes.Binary, Classes.Multi_class):
         specs = [
-            _cfg("Logistic Regression", LogisticRegression(max_iter=1000, random_state=rand_state), {"model__C": [0.01, 0.1, 1.0, 10.0]}),
-            _cfg("Hist Gradient Boosting Classifier", HistGradientBoostingClassifier(random_state=rand_state), {"model__learning_rate": [0.01, 0.05, 0.1], "model__max_leaf_nodes": [15, 31, 63]}, scale=False, impute=False, dense_only=True),
-            _cfg("Random Forest Classifier", RandomForestClassifier(n_estimators=N_TREES, random_state=rand_state), {"model__max_depth": [10, 20], "model__max_features": ["sqrt", "log2"]}, scale=False)
+            _cfg("Logistic Regression", LogisticRegression(max_iter=1000, random_state=rand_state), {
+                "model__C": [0.001, 0.01, 0.1, 1.0, 10.0, 100.0],
+                "model__class_weight": [None, "balanced"]
+            }),
+            _cfg("Hist Gradient Boosting Classifier", HistGradientBoostingClassifier(random_state=rand_state), {
+                "model__learning_rate": [0.01, 0.03, 0.05, 0.1],
+                "model__max_iter": [100, 200, 300],
+                "model__max_leaf_nodes": [15, 31, 63, 127],
+                "model__min_samples_leaf": [10, 20, 50],
+                "model__l2_regularization": [0.0, 0.1, 1.0, 10.0],
+                "model__class_weight": [None, "balanced"]
+            }, scale=False, impute=False, dense_only=True),
+            _cfg("Random Forest Classifier", RandomForestClassifier(n_estimators=N_TREES, random_state=rand_state), {
+                "model__max_depth": [10, 20, 30, None],
+                "model__max_features": ["sqrt", "log2"],
+                "model__min_samples_leaf": [2, 5, 10],
+                "model__min_samples_split": [2, 5, 10],
+                "model__class_weight": [None, "balanced", "balanced_subsample"]
+            }, scale=False)
         ]
     elif typeProblem == Classes.Multi_label:
         specs = [
-            _cfg("OneVsRest Logistic Regression", OneVsRestClassifier(LogisticRegression(max_iter=1000, random_state=rand_state)), {"model__estimator__C": [0.01, 0.1, 1.0, 10.0]}),
-            _cfg("Random Forest Classifier", RandomForestClassifier(n_estimators=N_TREES, random_state=rand_state), {"model__max_depth": [10, 20], "model__max_features": ["sqrt", "log2"]}, scale=False)
+            _cfg("OneVsRest Logistic Regression", OneVsRestClassifier(LogisticRegression(max_iter=1000, random_state=rand_state)), {
+                "model__estimator__C": [0.001, 0.01, 0.1, 1.0, 10.0, 100.0],
+                "model__estimator__class_weight": [None, "balanced"]
+            }),
+            _cfg("Random Forest Classifier", RandomForestClassifier(n_estimators=N_TREES, random_state=rand_state), {
+                "model__max_depth": [10, 20, 30, None],
+                "model__max_features": ["sqrt", "log2"],
+                "model__min_samples_leaf": [2, 5, 10],
+                "model__min_samples_split": [2, 5, 10],
+                "model__class_weight": [None, "balanced", "balanced_subsample"]
+            }, scale=False)
         ]
     else:
         raise ValueError(f"Unknown type of problem : {typeProblem}.")
@@ -157,6 +197,7 @@ def train_model(name, model, param_grid, X_train, y_train, scoring, cv, deadline
         n_iter = n_iter,
         cv = cv,
         scoring = scoring,
+        n_jobs = N_JOBS,
         random_state=rand_state,
         refit=True,
         verbose=verbose
@@ -187,22 +228,25 @@ def training(models, X_train, y_train, scoring, cv, deadline):
     :param deadline: Timestamp after which new searches must not start.
     :return: List of train_model results, without the skipped / failed models.
     """
-    jobs = Parallel(N_JOBS, return_as="generator")(
-        delayed(train_model)(cfg["name"], cfg["model"], cfg["param_grid"], X_train, y_train, scoring, cv, deadline if i > 0 else float("inf"))
-        for i, cfg in enumerate(models)
-    )
-
+    
     trained_models = []
     with tqdm(total=len(models), unit="model", disable=not SHOW_PROGRESS) as pbar:
-        sequential = N_JOBS == 1
-        pbar.set_description(f"Tuning {models[0]['name']}" if sequential else "Tuning models")
-        for i, result in enumerate(jobs):
+        for i, cfg in enumerate(models):
+            pbar.set_description(f"Tuning {cfg['name']}")
+            result = train_model(
+                cfg["name"],
+                cfg["model"],
+                cfg["param_grid"],
+                X_train,
+                y_train,
+                scoring,
+                cv,
+                deadline if i > 0 else float("inf"),
+            )
             if result is not None:
                 trained_models.append(result)
                 pbar.set_postfix(last=result["name"], cv=f"{result['cv_score']:.4f}")
             pbar.update(1)
-            if sequential and i + 1 < len(models):
-                pbar.set_description(f"Tuning {models[i+1]['name']}")
 
     return trained_models
 
