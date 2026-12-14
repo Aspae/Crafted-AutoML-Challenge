@@ -3,6 +3,7 @@ import preProcessor
 from modelSelection import best_model, eval_model, SCORING
 import typeProblem
 from const import EVAL_METRICS
+import utils
 
 class AutoML:
 
@@ -13,9 +14,8 @@ class AutoML:
         self.type_problem = None
 
     def fit(self, data_dest: str):
-        data = "A"
-        X = dataExtract.getDataRaw(data)
-        y = dataExtract.getDataSolution(data)
+        X = dataExtract.getDataRaw(data_dest)
+        y = dataExtract.getDataSolution(data_dest)
         self.type_problem = typeProblem.getTypeProblem(y)
         print(f"Type of problem identified : {self.type_problem}")
 
@@ -24,6 +24,7 @@ class AutoML:
         self.model, self.report = best_model(self.type_problem, X_train, X_val, y_train, y_val)
 
         self.test_scores = eval_model(self.model, X_test, y_test, EVAL_METRICS[self.type_problem])
+        self.test_scores = utils.deleteNegEstimator(self.test_scores)
 
     def eval(self):
         if self.report is None:
@@ -41,7 +42,8 @@ class AutoML:
         return self.report[0]["val_scores"]
 
     def predict(self, data_dest: str):
-        pass
+        X = dataExtract.getDataRaw(data_dest)
+        return self.model.predict(X)  
 
 _instance = AutoML()
 
