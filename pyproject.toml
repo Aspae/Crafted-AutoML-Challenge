@@ -16,3 +16,16 @@ dependencies = [
     "scipy==1.18.1",
     "tqdm==4.70.0",
 ]
+
+[tool.setuptools]
+py-modules = [
+    "automl",
+    "classesProblems",
+    "const",
+    "dataExtract",
+    "main",
+    "modelSelection",
+    "preProcessor",
+    "typeProblem",
+    "utils",
+]
