@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "Crafted_AutoML"
+version = "0.1.0"
+description = "Crafted AutoML projet"
+readme = "README.md"
+requires-python = "==3.14.8"
+
+dependencies = [
+    "numpy==2.5.3",
+    "pandas==3.0.6",
+    "scikit-learn==1.9.1",
+    "scipy==1.18.1",
+    "tqdm==4.70.0",
+]
